@@ -12,7 +12,7 @@ require "uri"
 # 20 s timeout, responses capped at 1 MB, ids checked before they go into a URL,
 # webhook signatures compared in constant time with a 5-minute window.
 module OnePay
-  VERSION = "1.6.0"
+  VERSION = "1.7.0"
   DEFAULT_URL = "https://app.01pay.io"
 
   # An error of the API (status > 0) or of a local check (0).
@@ -62,11 +62,17 @@ module OnePay
       call(:get, "/v1/coins")["items"]
     end
 
+    # The currencies a price may be in now, and the dollars for one unit of each.
+    def currencies
+      call(:get, "/v1/currencies")["items"]
+    end
+
     # ── hosted checkout: send the buyer to checkout["pay_url"] ──
 
     # Open a checkout. The same order_id returns the same checkout.
-    def create_checkout(order_id:, amount_usd:, description: nil, coins: nil, success_url: nil, cancel_url: nil, callback_url: nil)
-      call(:post, "/v1/checkouts", { order_id: order_id.to_s, amount_usd: usd(amount_usd), description: description, coins: coins,
+    # The price: amount_usd, or price_amount with price_currency for a shop in another currency.
+    def create_checkout(order_id:, amount_usd: nil, price_amount: nil, price_currency: nil, description: nil, coins: nil, success_url: nil, cancel_url: nil, callback_url: nil)
+      call(:post, "/v1/checkouts", { order_id: order_id.to_s, **price(amount_usd, price_amount, price_currency), description: description, coins: coins,
                                      success_url: success_url, cancel_url: cancel_url, callback_url: callback_url })
     end
 
@@ -81,8 +87,8 @@ module OnePay
 
     # ── invoices (H2H with the coin chosen up front) ──
 
-    def create_invoice(order_id:, amount_usd:, network:, coin:, description: nil, success_url: nil, callback_url: nil)
-      call(:post, "/v1/invoices", { order_id: order_id.to_s, amount_usd: usd(amount_usd), network: network, coin: coin,
+    def create_invoice(order_id:, network:, coin:, amount_usd: nil, price_amount: nil, price_currency: nil, description: nil, success_url: nil, callback_url: nil)
+      call(:post, "/v1/invoices", { order_id: order_id.to_s, **price(amount_usd, price_amount, price_currency), network: network, coin: coin,
                                     description: description, success_url: success_url, callback_url: callback_url })
     end
 
@@ -140,14 +146,21 @@ module OnePay
       ID.match?(id.to_s) ? id.to_s : raise(Error, "Malformed id.")
     end
 
+    def price(usd, amount, currency)
+      return { amount_usd: number(usd, "amount_usd") } if amount.nil? && currency.nil?
+      raise Error, "Send amount_usd, or price_amount with price_currency." if !usd.nil? || amount.nil? || currency.to_s.strip.empty?
+
+      { price_amount: number(amount, "price_amount"), price_currency: currency.to_s.strip.upcase }
+    end
+
     # Takes a number, a BigDecimal or a string like "49.90".
-    def usd(amount)
+    def number(amount, name)
       n = Float(amount)
       raise ArgumentError unless n.finite?
 
       n
     rescue ArgumentError, TypeError
-      raise Error, "amount_usd is not a number."
+      raise Error, "#{name} is not a number."
     end
 
     def query(params)

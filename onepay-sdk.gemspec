@@ -1,6 +1,6 @@
 Gem::Specification.new do |s|
   s.name = "onepay-sdk"
-  s.version = "1.6.0"
+  s.version = "1.7.0"
   s.summary = "01Pay crypto payments API client"
   s.description = "Checkouts, H2H invoices, deposit addresses, withdrawals and webhook verification for the 01Pay crypto payment gateway."
   s.authors = ["01Pay"]

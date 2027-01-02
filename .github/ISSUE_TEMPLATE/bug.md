@@ -3,7 +3,7 @@ name: Bug
 about: Something does not work
 ---
 
-**Versions** (Ruby, operating system, this package: 1.6.0)
+**Versions** (Ruby, operating system, this package: 1.7.0)
 
 **What happens, and what you expected**
 
